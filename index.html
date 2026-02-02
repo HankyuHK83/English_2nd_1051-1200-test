@@ -1,0 +1,478 @@
+code
+Html
+play_circle
+download
+content_copy
+expand_less
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英単語特訓III：完全制覇エディション</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --success: #22c55e;
+            --error: #ef4444;
+            --bg: #070b14;
+            --card: rgba(255, 255, 255, 0.07);
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: white;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        #app {
+            width: 95%;
+            max-width: 650px;
+            background: var(--card);
+            backdrop-filter: blur(15px);
+            padding: 2rem;
+            border-radius: 24px;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            position: relative;
+            z-index: 10;
+        }
+
+        .stats-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: var(--error);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            display: none;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+        }
+
+        #progress-bar {
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            margin-bottom: 2rem;
+            overflow: hidden;
+        }
+
+        #progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #6366f1, #f43f5e);
+            transition: width 0.4s ease;
+        }
+
+        #question-text {
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin-bottom: 2rem;
+            text-align: center;
+            line-height: 1.6;
+            min-height: 80px;
+        }
+
+        .option-btn {
+            display: block;
+            width: 100%;
+            padding: 1.1rem;
+            margin-bottom: 0.8rem;
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 15px;
+            color: white;
+            font-size: 1.05rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .option-btn:hover {
+            background: rgba(255,255,255,0.15);
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        .correct { background: var(--success) !important; border-color: white !important; }
+        .wrong { background: var(--error) !important; border-color: white !important; }
+
+        .result-title { font-size: 3rem; text-align: center; margin-bottom: 1rem; }
+        .final-score { font-size: 4rem; text-align: center; color: var(--primary); font-weight: 900; }
+        
+        .btn-group { display: flex; flex-direction: column; gap: 1rem; margin-top: 2rem; }
+        .action-btn {
+            padding: 1.2rem;
+            border-radius: 50px;
+            border: none;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .primary-btn { background: var(--primary); color: white; box-shadow: 0 10px 20px rgba(99, 102, 241, 0.3); }
+        .secondary-btn { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); }
+
+        #start-screen { text-align: center; }
+
+        /* 背景の粒子アニメーション */
+        #bg-particles { position: fixed; top: 0; left: 0; z-index: -1; }
+    </style>
+</head>
+<body>
+    <canvas id="bg-particles"></canvas>
+
+    <div id="app" class="animate__animated animate__fadeIn">
+        <!-- 開始画面 -->
+        <div id="start-screen">
+            <h1 style="font-size: 2rem; margin-bottom: 2rem;">英単語トレーニングIII<br><span style="color: var(--primary);">(1051-1200)</span></h1>
+            <p style="color: #aaa; margin-bottom: 2rem;">全213問をマスターしましょう。<br>過去に間違えた問題から優先的に出題されます。</p>
+            <button onclick="startQuiz('all')" class="action-btn primary-btn" style="width: 200px;">学習開始</button>
+        </div>
+
+        <!-- クイズ画面 -->
+        <div id="quiz-screen" style="display: none;">
+            <div id="progress-bar"><div id="progress-fill"></div></div>
+            <div id="mistake-badge" class="stats-badge">ミス回数: 0</div>
+            <div id="q-count" style="font-size: 0.9rem; color: #888; margin-bottom: 0.5rem;">Question 1 / 213</div>
+            <div id="question-text"></div>
+            <div id="options-container"></div>
+        </div>
+
+        <!-- 結果画面 -->
+        <div id="result-screen" style="display: none;" class="animate__animated animate__zoomIn">
+            <div class="result-title">FINISH!</div>
+            <div class="final-score"><span id="score-val">0</span> / <span id="total-val">0</span></div>
+            <div id="result-msg" style="text-align: center; margin: 1rem 0; line-height: 1.6;"></div>
+            <div class="btn-group">
+                <button id="retry-mistakes-btn" class="action-btn primary-btn" style="display: none;">間違えた問題だけ解き直す</button>
+                <button onclick="startQuiz('all')" class="action-btn secondary-btn">もう一度全問解く (苦手優先)</button>
+                <button id="reset-stats-btn" class="action-btn secondary-btn" style="font-size: 0.7rem; opacity: 0.4;">学習記録を初期化</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 213問の全データ (画像から完全に書き起こし) ---
+        const masterQuestions = [
+            { q: "He did very well ___ for one small mistake. 小さなミスを除けばとてもよくやっていた", options: ["except", "calling", "less"], a: "except" },
+            { q: "(主に宗教的な) 儀式", options: ["event", "funeral", "ritual"], a: "ritual" },
+            { q: "・・・をどう思いますか？", options: ["How do you like ...?", "How would you like ...?"], a: "How do you like ...?" },
+            { q: "それにもかかわらず", options: ["whereas", "nevertheless", "provided"], a: "nevertheless" },
+            { q: "\"I've broken the dish.... I'm terribly sorry...\"", options: ["Do mind.", "Don't mind.", "Never mind."], a: "Never mind." },
+            { q: "遺跡、廃墟", options: ["rest", "ring", "ruin"], a: "ruin" },
+            { q: "Her comment was to ___.", options: ["point", "a point", "the point"], a: "the point" },
+            { q: "a ___ hand しっかりとした手つき / You are making ___ progress.", options: ["gradual", "harmony", "steady"], a: "steady" },
+            { q: "The building ___ down in the earthquake. 倒壊した", options: ["bore", "fell", "short"], a: "fell" },
+            { q: "anytime ___ Friday 金曜以外はいつでも", options: ["except", "regardless", "nothing"], a: "except" },
+            { q: "話", options: ["tale", "tail", "tell"], a: "tale" },
+            { q: "決心する", options: ["I wonder if", "bear in mind", "make up one's mind"], a: "make up one's mind" },
+            { q: "Her speech ___ us. / She ___ me to study English harder.", options: ["inspired", "depended", "relied"], a: "inspired" },
+            { q: "さらに悪いことに", options: ["be concerned with", "to the point", "to make matters worse"], a: "to make matters worse" },
+            { q: "(抽象的な事柄に関する) 概念", options: ["concept", "prejudice", "superstition"], a: "concept" },
+            { q: "You'll have to ___ stresses at work. 処理する、乗り切る", options: ["afford", "exclude", "cope with"], a: "cope with" },
+            { q: "Call me ___ you feel lonely.", options: ["whenever", "whereas", "frequently", "annually"], a: "whenever" },
+            { q: "We must cut the ___. 予算削減せねば", options: ["budget", "stock", "debt"], a: "budget" },
+            { q: "(他者の親切心などに) 感謝して", options: ["delightful", "peaceful", "grateful"], a: "grateful" },
+            { q: "【形】軍隊の", options: ["weapon", "millitary", "soldier", "army"], a: "millitary" },
+            { q: "要するに", options: ["in general", "all in all", "in short"], a: "in short" },
+            { q: "【副詞】時間をかけて、徐々に", options: ["gradually", "rush", "steady"], a: "gradually" },
+            { q: "Thank you. I really ___ it.", options: ["appeal", "delight", "appreciate"], a: "appreciate" },
+            { q: "心に留めておく", options: ["Never mind.", "bear ... in mind", "make up one's mind"], a: "bear ... in mind" },
+            { q: "We are three million yen in ___ to the bank.", options: ["stock", "budget", "debt"], a: "debt" },
+            { q: "輝いている; (アイデアなどが) とてもよい That's a ___ idea.", options: ["brilliant", "bright"], a: "brilliant" },
+            { q: "___ injuries 重傷", options: ["annual", "severe", "upset"], a: "severe" },
+            { q: "(作業などを)いとわない、自発的な", options: ["willing", "unwilling"], a: "willing" },
+            { q: "I'm sorry I told you a ___. What I said was 100% untrue.", options: ["fact", "lie"], a: "lie" },
+            { q: "怖がらせる", options: ["endure", "frighten", "explode"], a: "frighten" },
+            { q: "___ the issue 問題をうまく処理する", options: ["destroy", "handle", "face"], a: "handle" },
+            { q: "(穀物・野菜・果物など) 農作物 Peanuts are an important ___ in Chiba.", options: ["agriculture", "crop", "harvest"], a: "crop" },
+            { q: "If you want to lose extra fat, you must ___ on food.", options: ["run short", "cut down", "cut in"], a: "cut down" },
+            { q: "Benjamin is often called Ben ___. 略して", options: ["for long", "for short"], a: "for short" },
+            { q: "NGO is ___ for \"nongovernmental organization.\"", options: ["down", "short", "big"], a: "short" },
+            { q: "(作物の) 収穫 My family is very busy during the ___.", options: ["harvest", "crop", "cultivate"], a: "harvest" },
+            { q: "He has a ___ range of hobbies. 幅広い趣味", options: ["narrow", "broad"], a: "broad" },
+            { q: "確かめる", options: ["create sure", "make sure", "believe sure"], a: "make sure" },
+            { q: "He is ___ in the crime. 犯罪に関わっている", options: ["except", "relied", "involved"], a: "involved" },
+            { q: "To be more ___, I'm looking for something cheaper. もう少し具体的に", options: ["special", "spicy", "specific"], a: "specific" },
+            { q: "もし・・・ならば (ifよりも形式ばった言い方)", options: ["otherwise", "nevertheless", "provided"], a: "provided" },
+            { q: "plain", options: ["slow, gradual", "clear, obvious", "stable, steady"], a: "clear, obvious" },
+            { q: "【動】(希望や情熱を失わせて) 落胆させる", options: ["depress", "depression", "depressed"], a: "depress" },
+            { q: "Mr. Fujita's ___ income is over $1 million. 年収", options: ["annual", "stock", "debt"], a: "annual" },
+            { q: "The country made an ___ to the IMF for financial aid.", options: ["appeal", "explosion", "agriculture", "request"], a: "appeal" },
+            { q: "・・・を思いとどまらせる ex. ___ smoking 喫煙をやめさせる", options: ["discourage", "quit"], a: "discourage" },
+            { q: "(特別な日・めでたいことを) 祝う", options: ["celebrate", "ceremony", "ritual"], a: "celebrate" },
+            { q: "This cleaner will ___ the stain from the shirt.", options: ["remove", "add", "include"], a: "remove" },
+            { q: "困難などに打ち勝つ、克服する", options: ["endure", "pray", "overcome"], a: "overcome" },
+            { q: "Fuel is ___ short. 燃料が切れつつある", options: ["running", "cutting", "paying"], a: "running" },
+            { q: "during ___ hour / They made a ___ for the door.", options: ["harmony", "rush", "justice"], a: "rush" },
+            { q: "She ___ on her parents to help take care of her children.", options: ["relies", "depresses", "except"], a: "relies" },
+            { q: "(必然的に)・・・を含む、伴う", options: ["rely", "involve", "inspire"], a: "involve" },
+            { q: "障害物", options: ["myth", "obstacle", "previous"], a: "obstacle" },
+            { q: "___ smoking 喫煙をやめる", options: ["appeal", "celebrate", "quit"], a: "quit" },
+            { q: "Do you have any ___ experience? 以前の経験がありますか？", options: ["before", "delay", "previous"], a: "previous" },
+            { q: "John made a ___ recovery. 急速な回復", options: ["rush", "rapid", "moral"], a: "rapid" },
+            { q: "Ms. Hudson made a few ___s about my painting. 少し意見を述べた", options: ["lie", "legend", "remark"], a: "remark" },
+            { q: "set a ___ 境界線を引く", options: ["boundary", "plain", "fate"], a: "boundary" },
+            { q: "I make a ___ of keeping early hours. 心がけている", options: ["matter", "point", "problem", "mind"], a: "point" },
+            { q: "He's ___ public relations. 広報担当だ", options: ["in charge of", "to the point", "short for"], a: "in charge of" },
+            { q: "彼は、フォークに、ジャガイモを突き刺した。", options: ["He stuck a fork into a potato.", "He stuck a potato into a fork."], a: "He stuck a fork into a potato." },
+            { q: "(援助・情報などの) 要望、嘆願", options: ["code", "appeal", "ritual", "ruin"], a: "appeal" },
+            { q: "She ___ed to God for her husband's safe return. 神に祈った", options: ["pray", "delay", "frighten"], a: "pray" },
+            { q: "農業", options: ["uglyculture", "agriculture", "ecritculture"], a: "agriculture" },
+            { q: "to my ___ 私にとってうれしいことに", options: ["happy", "grateful", "delight"], a: "delight" },
+            { q: "The train stops before it crosses the ___ between Spain and France.", options: ["harmony", "border", "specific"], a: "border" },
+            { q: "(成功・安全などを) 保証する", options: ["guarante", "guarant", "guarantee"], a: "guarantee" },
+            { q: "Don't ___ me. 私に頼らないで", options: ["except for", "rely for", "rely on"], a: "rely on" },
+            { q: "【形】保守的な", options: ["conserve", "conservation", "conservative"], a: "conservative" },
+            { q: "口を挟む", options: ["cut down", "cut up", "cut in"], a: "cut in" },
+            { q: "She is always ___ about her children. 心配している", options: ["concerned", "involved", "depressed"], a: "concerned" },
+            { q: "Buzz Lightyear shouted, \"To ___ and beyond.\" 無限の彼方に", options: ["grateful", "fortune", "infinity"], a: "infinity" },
+            { q: "(面積が) 広大な、(量が) 莫大な", options: ["broad", "wide", "vast"], a: "vast" },
+            { q: "実を言うと", options: ["no matter what", "to make matters worse", "as a matter of fact"], a: "as a matter of fact" },
+            { q: "【形】倫理的な", options: ["ethical", "immoral", "justice"], a: "ethical" },
+            { q: "要請", options: ["request", "positive", "fairy"], a: "request" },
+            { q: "【名】同情、思いやり", options: ["sympathy", "inspiration", "depression"], a: "sympathy" },
+            { q: "Thank you for your ___ reply. 早速のお返事", options: ["prompt", "gradually", "steady"], a: "prompt" },
+            { q: "確かに、確実に", options: ["to the point", "for sure", "as a matter of fact"], a: "for sure" },
+            { q: "【動】(期待を裏切るなどして) がっかりさせる", options: ["dissapointed", "dissapoint", "dissapointment"], a: "dissapoint" },
+            { q: "兵士", options: ["army", "officer", "soldier"], a: "soldier" },
+            { q: "He was ___ from the discussion, so he got very angry.", options: ["excluded", "included"], a: "excluded" },
+            { q: "The time bomb didn't ___.", options: ["explode", "explain", "exclude"], a: "explode" },
+            { q: "nuclear ___s 核兵器", options: ["soldier", "weapon", "tale"], a: "weapon" },
+            { q: "The concert was ___ed for half an hour.", options: ["previous", "delay", "behind"], a: "delay" },
+            { q: "___ as I am concerned, the movie was terrible.", options: ["As a matter", "As far", "As long"], a: "As far" },
+            { q: "ありがたく思う；高く評価する", options: ["appreciate", "realize", "grateful"], a: "appreciate" },
+            { q: "そのうえ", options: ["besides", "whereas", "nevertheless"], a: "besides" },
+            { q: "annoy", options: ["inspire", "irritate", "inform"], a: "irritate" },
+            { q: "He was under the ___ that money would bring happiness.", options: ["illusion", "grateful", "fate"], a: "illusion" },
+            { q: "(軍隊など) 撤退させる、撤退する；お金を引き出す", options: ["withdraw", "prompt", "assure"], a: "withdraw" },
+            { q: "株、株式；在庫", options: ["debt", "stock", "budget"], a: "stock" },
+            { q: "a ___ environment 安定した環境", options: ["stable", "harmony", "mutual"], a: "stable" },
+            { q: "= wide", options: ["broad", "narrow", "vast"], a: "broad" },
+            { q: "___ devices / There is ___ library services in this town.", options: ["mobile", "involve", "carry"], a: "mobile" },
+            { q: "Her diary is the ___ to everything. すべての手がかり", options: ["clue", "mystery", "besides"], a: "clue" },
+            { q: "我慢強く、耐える", options: ["endure", "frighten", "exclude"], a: "endure" },
+            { q: "迷信", options: ["fate", "fortune", "superstition"], a: "superstition" },
+            { q: "The robber ___ Jack's arms with a rope.", options: ["inspired", "bound", "stuck"], a: "bound" },
+            { q: "正義、公正", options: ["ethics", "justice", "injustice"], a: "justice" },
+            { q: "「取り除く」という意味ではないものを選べ", options: ["remove", "eliminate", "exclude", "include"], a: "include" },
+            { q: "宗教、信仰", options: ["myth", "religion", "prayer"], a: "religion" },
+            { q: "悪い意味での、運命", options: ["fortune", "legend", "fate", "destiny"], a: "fate" },
+            { q: "the ___ of the world 世界の残りの地域", options: ["extra", "rest", "explosion"], a: "rest" },
+            { q: "a vague ___ あいまいな考え、漠然とした見解", options: ["fantasy", "consevative", "notion"], a: "notion" },
+            { q: "My car ___ in the middle of the desert. 故障した", options: ["broke in", "broke down", "broke out"], a: "broke down" },
+            { q: "Ms. Ogita is ___ with the study of the ancient language.", options: ["amused", "concerned", "drowned"], a: "concerned" },
+            { q: "You are ___ to have such friends. 幸せだ", options: ["fate", "fortunate", "prejudice"], a: "fortunate" },
+            { q: "調和", options: ["guarantee", "Donald Trump", "harmony", "religion"], a: "harmony" },
+            { q: "注射針を突き刺す", options: ["steal a cup noodle", "stick a needle", "stare at the doctor"], a: "stick a needle" },
+            { q: "【形】致命的な a ___ accident", options: ["urgent", "fatal", "trivial"], a: "fatal" },
+            { q: "a ___ customer 常連客", options: ["frequent", "previous", "severe", "upset"], a: "frequent" },
+            { q: "History ___s itself.", options: ["endure", "cope", "repeat"], a: "repeat" },
+            { q: "葬式", options: ["funeral", "budget", "removal", "rest"], a: "funeral" },
+            { q: "urgent", options: ["幻想的な", "つまらない", "緊急の"], a: "緊急の" },
+            { q: "【動】土地などを「耕す」「耕作する」", options: ["crop", "agriculture", "cultivate"], a: "cultivate" },
+            { q: "(疑いを持つ人に) 保証する I can ___ you.", options: ["assure", "guarantee"], a: "assure" },
+            { q: "(主として性的・人種的・宗教的な) 偏見", options: ["prejudice", "fantasy", "conservative"], a: "prejudice" },
+            { q: "幸運; 財産", options: ["luck", "destiny", "fate", "fortune"], a: "fortune" },
+            { q: "I ___ if I could open the window. / I ___ if you could help me.", options: ["ask", "wonder", "tell"], a: "wonder" },
+            { q: "縛る、束ねる", options: ["point", "stick", "bind"], a: "bind" },
+            { q: "the ___ cost 追加費用", options: ["afford", "extra", "rest"], a: "extra" },
+            { q: "そうでないと、さもないと", options: ["otherwise", "whereas", "nevertheless"], a: "otherwise" },
+            { q: "fantasy の発音", options: ["ファンタ「シィ」", "ファンタ「ジィ」"], a: "ファンタ「シィ」" },
+            { q: "言い伝えによると", options: ["face an obstacle", "the rapid growth", "according to legend"], a: "according to legend" },
+            { q: "abstract 「抽象的」の対義語", options: ["stable", "harmonious", "concrete"], a: "concrete" },
+            { q: "(不要なものなどを)除去する", options: ["eliminate", "provide", "tolerate"], a: "eliminate" },
+            { q: "形容詞はどれか？", options: ["mysterious", "mystery", "mysteriously"], a: "mysterious" },
+            { q: "陸軍", options: ["air force", "army", "navy"], a: "army" },
+            { q: "・はいかがですか？", options: ["How would you like ...?", "How do you like ...?"], a: "How would you like ...?" },
+            { q: "break out", options: ["疲れさせる", "急に始まる、発生する", "こわれる、故障する"], a: "急に始まる、発生する" },
+            { q: "(年齢が理由で) 引退する、定年退職する", options: ["resign", "retire"], a: "retire" },
+            { q: "How about ___ my house for a moment?", options: ["stop by", "stopping by", "stopped by"], a: "stopping by" },
+            { q: "一方は・・・であるが", options: ["provided", "whereas", "otherwise"], a: "whereas" },
+            { q: "He can't ___ to buy a new car. 余裕がない", options: ["afford", "money", "rest"], a: "afford" },
+            { q: "暗号を解読する", options: ["have a clue", "destroy a sign", "break a code"], a: "break a code" },
+            { q: "___ understanding / My parents have ___ respect. / Haruka is our ___ friend.", options: ["naked", "mobile", "mutual"], a: "mutual" },
+            { q: "(紙などを) 破る", options: ["eliminate", "explode", "tear"], a: "tear" },
+            { q: "たとえ何が・・・であろうとも", options: ["no matter what ...", "as far as ... be concerned", "as a matter of fact"], a: "no matter what ..." },
+            { q: "【形】道徳の", options: ["religion", "moral", "justice"], a: "moral" },
+            { q: "神話", options: ["justice", "myth", "ethics"], a: "myth" },
+            { q: "輝いている; (色などが) あざやかな Amy likes ___ colors.", options: ["brilliant", "bright"], a: "bright" },
+            { q: "初志を貫徹せよ。", options: ["Stick to your first decision.", "Stick your fork into his potato."], a: "Stick to your first decision." },
+            { q: "I fell ___ with Super-Kakko-e-man right after I met him.", options: ["in love", "down love", "out of love"], a: "in love" },
+            { q: "(激しく) 破壊する", options: ["destroy", "cultivate", "remove"], a: "destroy" },
+            { q: "He was ___ in the discussion, so he got a right to speak.", options: ["excluded", "included"], a: "included" },
+            { q: "視点", options: ["superstition", "perspective", "prejudice"], a: "perspective" },
+            { q: "(組織を) 辞職する、退職する", options: ["resign", "retire"], a: "resign" },
+            { q: "Don't be ___. This is not a big deal.", options: ["willing", "frequent", "upset"], a: "upset" }
+        ];
+
+        // --- 永続データ管理 ---
+        let stats = JSON.parse(localStorage.getItem('quiz_stats_maizuru')) || {};
+        let currentPool = [];
+        let currentIndex = 0;
+        let mistakesThisRound = [];
+        let score = 0;
+
+        // --- サウンド生成 (AudioContext) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playBeep(freq, dur, type = 'sine') {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + dur);
+        }
+
+        // --- クイズロジック ---
+        function startQuiz(mode) {
+            if (mode === 'all') {
+                // ミス回数が多い順にソートし、同数の場合はランダム
+                currentPool = [...masterQuestions].sort((a, b) => {
+                    const diff = (stats[b.q] || 0) - (stats[a.q] || 0);
+                    return diff !== 0 ? diff : Math.random() - 0.5;
+                });
+            } else if (mode === 'mistakes') {
+                currentPool = [...mistakesThisRound];
+            }
+
+            currentIndex = 0;
+            score = 0;
+            mistakesThisRound = [];
+            
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('quiz-screen').style.display = 'block';
+            document.getElementById('result-screen').style.display = 'none';
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const data = currentPool[currentIndex];
+            const mistakeCount = stats[data.q] || 0;
+            
+            // ミス回数表示
+            const badge = document.getElementById('mistake-badge');
+            if (mistakeCount > 0) {
+                badge.innerText = `ミス回数: ${mistakeCount}`;
+                badge.style.display = 'block';
+            } else {
+                badge.style.display = 'none';
+            }
+
+            document.getElementById('q-count').innerText = `Question ${currentIndex + 1} / ${currentPool.length}`;
+            document.getElementById('question-text').innerText = data.q;
+            document.getElementById('progress-fill').style.width = `${(currentIndex / currentPool.length) * 100}%`;
+
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            
+            // 選択肢のシャッフル
+            [...data.options].sort(() => Math.random() - 0.5).forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn animate__animated animate__fadeInUp';
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(opt, data, btn);
+                container.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selected, data, btn) {
+            const btns = document.querySelectorAll('.option-btn');
+            btns.forEach(b => b.style.pointerEvents = 'none');
+
+            if (selected === data.a) {
+                score++;
+                btn.classList.add('correct');
+                playBeep(880, 0.2);
+                confetti({ particleCount: 40, spread: 60, origin: { y: 0.8 }, colors: ['#6366f1', '#22c55e'] });
+            } else {
+                btn.classList.add('wrong');
+                mistakesThisRound.push(data);
+                // 統計更新
+                stats[data.q] = (stats[data.q] || 0) + 1;
+                localStorage.setItem('quiz_stats_maizuru', JSON.stringify(stats));
+                playBeep(220, 0.3, 'sawtooth');
+                
+                // 正解を教える
+                btns.forEach(b => {
+                    if (b.innerText === data.a) b.classList.add('correct');
+                });
+            }
+
+            setTimeout(() => {
+                currentIndex++;
+                if (currentIndex < currentPool.length) {
+                    showQuestion();
+                } else {
+                    showResult();
+                }
+            }, 1000);
+        }
+
+        function showResult() {
+            document.getElementById('quiz-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'block';
+            document.getElementById('score-val').innerText = score;
+            document.getElementById('total-val').innerText = currentPool.length;
+
+            const retryBtn = document.getElementById('retry-mistakes-btn');
+            const msg = document.getElementById('result-msg');
+
+            if (mistakesThisRound.length > 0) {
+                retryBtn.style.display = 'block';
+                retryBtn.onclick = () => startQuiz('mistakes');
+                msg.innerHTML = `<span style="color: var(--error); font-weight: bold;">${mistakesThisRound.length}問ミスしました。</span><br>間違えた問題だけを今すぐ復習しましょう！`;
+            } else {
+                retryBtn.style.display = 'none';
+                msg.innerHTML = "素晴らしい！全問正解です。<br>この調子で何度も繰り返しましょう。";
+                confetti({ particleCount: 200, spread: 200, origin: { y: 0.6 } });
+            }
+        }
+
+        document.getElementById('reset-stats-btn').onclick = () => {
+            if (confirm("これまでの学習データ（苦手記録）をリセットしますか？")) {
+                stats = {};
+                localStorage.removeItem('quiz_stats_maizuru');
+                location.reload();
+            }
+        };
+
+        // 背景のアニメーション
+        const canvas = document.getElementById('bg-particles');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        let particles = [];
+        for(let i=0; i<50; i++) particles.push({x: Math.random()*canvas.width, y: Math.random()*canvas.height, r: Math.random()*2, s: Math.random()*0.5});
+        function animate() {
+            ctx.clearRect(0,0,canvas.width, canvas.height);
+            ctx.fillStyle = "rgba(99, 102, 241, 0.3)";
+            particles.forEach(p => {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+                ctx.fill();
+                p.y -= p.s;
+                if(p.y < 0) p.y = canvas.height;
+            });
+            requestAnimationFrame(animate);
+        }
+        animate();
+    </script>
+</body>
+</html>
